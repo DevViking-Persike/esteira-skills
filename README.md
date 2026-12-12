@@ -122,7 +122,7 @@ story:  /tdd-refinamento ──aprovação do dono (story + lista)──► modo
 task:   red ─► green ─► refactor ─►┬─ complexidade (≤10) ─┬─► entrega (1 task = 1 commit)
                                    └─ mutacao no diff (≥80%) ┘
         falha volta ao nó dono · limite de 3 voltas · estourou, para e chama o dono
-story:  revisão cruzada Claude ↔ Codex ─► QA / segurança só se toca tela, auth ou dados
+story:  revisão cruzada (outro fornecedor) ─► QA / segurança só se toca tela, auth ou dados
 sprint: mutação completa como relatório (não é gate)
 ```
 
@@ -140,9 +140,13 @@ sprint: mutação completa como relatório (não é gate)
 | `tdd-fechamento-sprint` | mutação completa → relatório da sprint | verificador | haiku |
 
 Cada agente carrega só a skill do gate que pegou. O **kanban local**
-(`.spec/kanban/`, fila em arquivos) é de onde Claude Code, Codex e dsh pegam
-cards — `kanban.py pegar --executor claude|codex|dsh`, ou o laço sem interação
-`kanban.py trabalhar --executor …`. A verdade é o bloco de estado da story; o
+(`.spec/kanban/`, fila em arquivos) é de onde Claude Code, Codex, GitHub Copilot
+CLI, Cursor CLI e dsh pegam cards —
+`kanban.py pegar --executor claude|codex|copilot|cursor|dsh`, ou o laço sem
+interação `kanban.py trabalhar --executor …`. `copilot` e `cursor` rodam modelos
+de vários fornecedores: o fornecedor usado na revisão cruzada sai do nome do
+modelo (`fornecedores_modelo` no config), e modelo sem fornecedor conhecido é
+recusado. `cursor` vem com os modelos em `null` até o dono preenchê-los. A verdade é o bloco de estado da story; o
 kanban é reconstruível a partir dele.
 
 ```bash

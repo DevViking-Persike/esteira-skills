@@ -10,6 +10,7 @@ Só biblioteca padrão. Uso: python3 kanban.py <comando> --help
 """
 import argparse
 import fcntl
+import fnmatch
 import hashlib
 import json
 import os
@@ -43,6 +44,13 @@ NOS_TASK = ("red", "green", "refactor", "complexidade", "mutacao", "entrega")
 NOS_STORY = ("revisao", "qa", "seguranca")
 SEGUINTE = {"red": ["green"], "green": ["refactor"], "refactor": ["complexidade", "mutacao"]}
 CHECAGENS = ("complexidade", "mutacao")
+PASTAS_SKILLS = (os.path.join(".opennjord", "skills"), os.path.join(".agents", "skills"),
+                 os.path.join(".claude", "skills"), os.path.join(".github", "skills"),
+                 os.path.join(".cursor", "skills"))
+PASTAS_SKILLS_GLOBAIS = (os.path.join(".claude", "skills"), os.path.join(".agents", "skills"),
+                         os.path.join(".codex", "skills"), os.path.join(".copilot", "skills"),
+                         os.path.join(".cursor", "skills"))
+POR_MODELO = "modelo"   # executor multi-fornecedor: o fornecedor sai do nome do modelo
 
 
 class Erro(Exception):
@@ -262,8 +270,31 @@ def verificar_travas(raiz, t):
     return mudou
 
 
-def fornecedor(cfg, executor):
-    return cfg["executores"].get(executor, {}).get("fornecedor")
+def fornecedor(cfg, executor, modelo=None):
+    """Fornecedor do modelo que o executor roda.
+
+    Executor de um fornecedor só declara o nome (`anthropic`, `openai`…). Executor que roda
+    modelos de vários fornecedores declara `"fornecedor": "modelo"`: aí o fornecedor sai do
+    nome do modelo, pelo primeiro padrão de `fornecedores_modelo` que casar. Sem casar → None.
+    """
+    f = (cfg["executores"].get(executor) or {}).get("fornecedor")
+    if f != POR_MODELO:
+        return f or None
+    nome = str(modelo or "").lower()
+    for padrao, forn in (cfg.get("fornecedores_modelo") or {}).items():
+        if fnmatch.fnmatchcase(nome, padrao.lower()):
+            return forn
+    return None
+
+
+def conferir_fornecedores(cfg, executor):
+    """Falha fechado: sem fornecedor conhecido a revisão cruzada não teria como valer."""
+    sem = sorted({str(m) for papel in cfg["papeis"]
+                  for e, m in modelos_do_papel(cfg, papel).items()
+                  if e == executor and not fornecedor(cfg, e, m)})
+    if sem:
+        raise Erro(f"executor `{executor}`: sem fornecedor conhecido para {', '.join(sem)} — declare "
+                   f"`executores.{executor}.fornecedor` ou um padrão em `fornecedores_modelo` do config")
 
 
 def parar(st, alvo, no, motivo):
@@ -312,7 +343,8 @@ def avancar_story(raiz, cfg, st, story_arq):
         f = st["fechamento"]
         autores = {}
         for t in st["tasks"].values():
-            forn = fornecedor(cfg, (t["nos"].get("green") or {}).get("executor"))
+            green = t["nos"].get("green") or {}
+            forn = green.get("fornecedor") or fornecedor(cfg, green.get("executor"), green.get("modelo"))
             if forn:
                 autores[forn] = autores.get(forn, 0) + 1
         principal = sorted(autores, key=lambda k: (-autores[k], k))[:1]
@@ -468,9 +500,10 @@ def cmd_publicar(a):
 
 
 def elegivel(cfg, card, executor, papel=None, story=None, no=None):
-    if executor not in modelos_do_papel(cfg, card["papel"]):   # config atual, não o do card
+    modelos = modelos_do_papel(cfg, card["papel"])              # config atual, não o do card
+    if executor not in modelos:
         return False
-    if fornecedor(cfg, executor) in card["nao_fornecedor"]:
+    if fornecedor(cfg, executor, modelos[executor]) in card["nao_fornecedor"]:
         return False
     if papel and card["papel"] != papel:
         return False
@@ -481,14 +514,37 @@ def elegivel(cfg, card, executor, papel=None, story=None, no=None):
     return True
 
 
-def instrucao(card):
+def caminho_skill(raiz, nome):
+    """Arquivo da skill, para a ferramenta que não carrega skills pelo nome. Projeto antes do global."""
+    casa = os.path.expanduser("~")
+    for base, pasta in ((raiz, p) for p in PASTAS_SKILLS):
+        if os.path.isfile(os.path.join(base, pasta, nome, "SKILL.md")):
+            return os.path.join(pasta, nome, "SKILL.md")
+    for pasta in PASTAS_SKILLS_GLOBAIS:
+        p = os.path.join(casa, pasta, nome, "SKILL.md")
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+def onde_skill(raiz, nome):
+    arq = caminho_skill(raiz, nome)
+    if arq:
+        return f"a skill `{nome}` (se a sua ferramenta não carrega skills pelo nome, leia `{arq}`)"
+    return f"a skill `{nome}` (arquivo não encontrado no projeto nem no global — sem ela, devolva o card)"
+
+
+def instrucao(card, raiz):
     tool = f"python3 {FERRAMENTAS}/kanban.py"
     if card["no"] == "*":
-        return (f"Modo loop: carregue a skill `esteira-tdd` (seção Loop linear) e execute a task "
-                f"{card['task']} de {card['story_arquivo']} nó a nó. Registre cada nó com "
+        gates = ", ".join(f"`{caminho_skill(raiz, s) or s}`" for s in
+                          ("tdd-red", "tdd-green", "tdd-refactor", "tdd-complexidade", "tdd-mutacao", "tdd-entrega"))
+        return (f"Modo loop: carregue {onde_skill(raiz, 'esteira-tdd')}, seção Loop linear, e execute a task "
+                f"{card['task']} de {card['story_arquivo']} nó a nó, uma skill de gate por vez ({gates}). "
+                f"Registre cada nó com "
                 f"`{tool} concluir {card['id']} --no <nó> --resultado pass|fail …` e siga os `proximos`.")
     alvo = f"a task {card['task']}" if card["task"] else "o fechamento"
-    return (f"Carregue só a skill `{card['skill']}` e execute somente o nó `{card['no']}` para {alvo} "
+    return (f"Carregue só {onde_skill(raiz, card['skill'])} e execute somente o nó `{card['no']}` para {alvo} "
             f"de {card['story_arquivo']}. Ao terminar: `{tool} concluir {card['id']} --no {card['no']} "
             f"--resultado pass|fail --evidencia \"…\"`. Não execute outros nós.")
 
@@ -497,9 +553,10 @@ def pegar(raiz, cfg, executor, papel=None, story=None, no=None):
     for card in listar_cards(raiz, "a-fazer"):
         if not elegivel(cfg, card, executor, papel, story, no):
             continue
-        mover_card(raiz, card, "a-fazer", "fazendo", executor=executor,
-                   modelo=modelos_do_papel(cfg, card["papel"])[executor], pego_em=agora())
-        card["instrucao"] = instrucao(card)
+        modelo = modelos_do_papel(cfg, card["papel"])[executor]
+        mover_card(raiz, card, "a-fazer", "fazendo", executor=executor, modelo=modelo,
+                   fornecedor=fornecedor(cfg, executor, modelo), pego_em=agora())
+        card["instrucao"] = instrucao(card, raiz)
         return card
     return None
 
@@ -509,6 +566,7 @@ def cmd_pegar(a):
     cfg = carregar_config(raiz)
     if a.executor not in cfg["executores"]:
         raise Erro(f"executor desconhecido: {a.executor} (config: {sorted(cfg['executores'])})")
+    conferir_fornecedores(cfg, a.executor)
     with trava(raiz):
         card = pegar(raiz, cfg, a.executor, a.papel, a.story, a.no)
     if card is None:
@@ -519,7 +577,7 @@ def cmd_pegar(a):
 
 def registrar(alvo, no, resultado, card, a, rodada, dono=None):
     reg = {"no": no, "resultado": resultado, "executor": card.get("executor"),
-           "modelo": card.get("modelo"), "evidencia": a.evidencia or "", "quando": agora(),
+           "modelo": card.get("modelo"), "fornecedor": card.get("fornecedor"), "evidencia": a.evidencia or "", "quando": agora(),
            "rodada": rodada}
     if dono:
         reg["dono"] = dono
@@ -826,6 +884,7 @@ def cmd_trabalhar(a):
     exe = cfg["executores"].get(a.executor)
     if not exe:
         raise Erro(f"executor desconhecido: {a.executor}")
+    conferir_fornecedores(cfg, a.executor)
     feitos = 0
     while True:
         with trava(raiz):

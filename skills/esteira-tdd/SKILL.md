@@ -4,8 +4,8 @@ description: >-
   Entrada da esteira TDD (sprint > story > tasks, 1 task = 1 commit). Prepara o
   projeto, chama o refinamento da story, escolhe o modo de execução (grafo ou
   loop linear) por critérios escritos, define o modelo padrão de cada papel e
-  publica as tasks no kanban local de onde Claude Code, Codex e dsh pegam e
-  executam. Use quando o usuário pedir "esteira TDD", "rodar a story em TDD",
+  publica as tasks no kanban local de onde Claude Code, Codex, GitHub Copilot
+  CLI, Cursor CLI e dsh pegam e executam. Use quando o usuário pedir "esteira TDD", "rodar a story em TDD",
   "publicar as tasks no kanban", "pegar um card", "trabalhar no kanban", ou
   "/esteira-tdd [iniciar|story|publicar|pegar|trabalhar|quadro|fechar]".
 model: opus
@@ -26,7 +26,7 @@ story:  /tdd-refinamento ──aprovação humana (story + lista juntas)──�
 task:   red ─► green ─► refactor ─►┬─ complexidade ─┬─► entrega (commit)
                                    └─ mutacao ──────┘
         falha volta ao nó dono · limite de voltas (padrão 3) · estourou, para
-story:  revisão cruzada Claude ↔ Codex ─► QA / segurança (só se toca tela, auth ou dados)
+story:  revisão cruzada (outro fornecedor) ─► QA / segurança (só se toca tela, auth ou dados)
 sprint: mutação completa — relatório, não gate
 ```
 
@@ -62,19 +62,33 @@ Code). O padrão por papel e por executor está em `.spec/tdd/config.json`
 (`papeis`); o card já sai com o modelo resolvido, e `kanban trabalhar` passa o
 modelo para a CLI.
 
-| Papel | Nós | Claude | Codex | dsh |
-|---|---|---|---|---|
-| orquestrador | entrada | opus | — | — |
-| refinador | refinamento | opus | `gpt-6.3-astra` | — |
-| testador | red | sonnet | `gpt-6.3-astra` | perfil |
-| implementador | green, refactor, entrega | sonnet | `gpt-6.3-astra` | perfil |
-| verificador | complexidade, mutacao, mutação completa | haiku | `gpt-6.3-astra` | perfil |
-| revisor | revisão cruzada | opus | `gpt-6.3-astra` | — |
-| qa / seguranca | fechamento condicional | sonnet / opus | `gpt-6.3-astra` | — |
+| Papel | Nós | `claude` | `codex` | `copilot` | `cursor` | `dsh` |
+|---|---|---|---|---|---|---|
+| orquestrador | entrada | opus | — | — | — | — |
+| refinador | refinamento | opus | `gpt-6.3-astra` | `claude-opus-5.5` | — | — |
+| testador | red | sonnet | `gpt-6.3-astra` | `claude-sonnet-5.5` | — | perfil |
+| implementador | green, refactor, entrega | sonnet | `gpt-6.3-astra` | `claude-sonnet-5.5` | — | perfil |
+| verificador | complexidade, mutacao, mutação completa | haiku | `gpt-6.3-astra` | `claude-haiku-5.5` | — | perfil |
+| revisor | revisão cruzada | opus | `gpt-6.3-astra` | `gpt-6.2-sol` | — | — |
+| qa / seguranca | fechamento condicional | sonnet / opus | `gpt-6.3-astra` | `claude-sonnet-5.5` / `claude-opus-5.5` | — | — |
 
 `—` = esse executor não pega cards desse papel. `perfil` = o modelo é o do
 perfil do dsh. Para trocar, edite `papeis` no config (e o `model:` da skill, se
 quiser que o Claude Code interativo acompanhe).
+
+**`cursor` vem desligado** (todos os papéis em `null`): a documentação do
+Cursor CLI não lista os identificadores de modelo. Rode `cursor-agent models`
+(ou `grok models`, se a instalação já é o Grok Build), preencha a coluna em
+`papeis` e, se o binário for outro, troque-o em `executores.cursor.comando`.
+
+**Fornecedor.** A revisão cruzada compara fornecedores, não ferramentas.
+`claude`, `codex` e `dsh` têm fornecedor fixo. `copilot` e `cursor` rodam
+modelos de vários fornecedores, então declaram `"fornecedor": "modelo"` e o
+fornecedor sai do nome do modelo, pelo primeiro padrão de `fornecedores_modelo`
+que casar (`claude*` → anthropic, `gpt*` → openai, `gemini*` → google…). Modelo
+que não casa com nenhum padrão (ex.: `auto`) é **recusado** no `pegar` — sem
+fornecedor conhecido a regra não teria como valer. Modelo novo: acrescente o
+padrão no config.
 
 **Contexto:** quem gerencia é o modelo (compactação automática). A esteira não
 impõe teto de tokens. O que limita trabalho perdido é o **limite de voltas**. O
@@ -129,13 +143,17 @@ kanban estado <story.md>            # tasks × nós, voltas, commit
 Uma task por vez por story (a medição "no diff" é a árvore de trabalho contra o
 último commit). As seguintes entram sozinhas quando a anterior é entregue.
 
-**Pegar um card** — vale igual para Claude Code, Codex e dsh:
+**Pegar um card** — vale igual para todos os executores:
 
 ```bash
-kanban pegar --executor claude|codex|dsh     # atômico; imprime o card e a instrução
+kanban pegar --executor claude|codex|copilot|cursor|dsh   # atômico; imprime o card e a instrução
 ```
 
-O card diz qual skill carregar, qual nó executar e o comando de conclusão.
+O card diz qual skill carregar, qual nó executar e o comando de conclusão. A
+instrução traz também o **caminho do `SKILL.md`** (procurado em
+`.opennjord/skills`, `.agents/skills`, `.claude/skills`, `.github/skills`,
+`.cursor/skills` e depois nas pastas globais), para a ferramenta que não
+carrega skills pelo nome — é o caso do dsh.
 Execute **só esse nó** e registre:
 
 ```bash
@@ -147,13 +165,27 @@ kanban concluir <card> --no <nó> --resultado pass|fail [--dono <nó>] --evidenc
 ```bash
 kanban trabalhar --executor claude
 kanban trabalhar --executor codex
+kanban trabalhar --executor copilot
+kanban trabalhar --executor cursor
 kanban trabalhar --executor dsh
 ```
 
 Ele pega o card, chama a CLI (`executores.<nome>.comando` do config, com
 `{modelo}` e `{prompt}`) e, se o agente sair sem concluir, devolve o card (na
-terceira devolução o card vai para `parado`). As permissões de cada CLI são as
-que o dono configurou; esta esteira não as amplia.
+terceira devolução o card vai para `parado`).
+
+| Executor | Comando padrão | Onde lê skills no projeto | Para editar e rodar comandos sem perguntar |
+|---|---|---|---|
+| `claude` | `claude -p … --model …` | `.claude/skills` | regras de permissão do Claude Code |
+| `codex` | `codex exec -m … …` | `.agents/skills` | política de aprovação e sandbox do Codex |
+| `copilot` | `copilot -p … --model=…` | `.github/skills`, `.agents/skills`, `.claude/skills` | `--allow-tool=…` ou `--allow-all-tools`; sem isso o pedido é **negado**, não perguntado |
+| `cursor` | `cursor-agent -p … --model …` | `.grok/skills` na CLI atual; as demais pastas não estão confirmadas — vale o caminho da instrução | `--allow <regra>` ou `--always-approve` |
+| `dsh` | `dsh --profile headless …` | não carrega pelo nome: usa o caminho da instrução | configuração do perfil `headless` |
+
+As permissões de cada CLI são as que o dono configurou; **esta esteira não as
+amplia**. Para liberar, acrescente a flag ao `comando` do executor no config —
+é uma decisão do dono, por projeto. O `dsh` precisa estar no PATH (instalado
+pelo pacote ou por um atalho para `apps/cli/lib/bin.js` do repositório local).
 
 ### Loop linear (card de task, nó `*`)
 

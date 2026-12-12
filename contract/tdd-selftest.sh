@@ -313,5 +313,63 @@ rc, m = medir(lizard, fmt="lizard-csv")
 check(rc == 0 and m["maior"] == 4, f"formato lizard-csv: {m}")
 shutil.rmtree(raiz)
 
+# ============================== D. executor que roda modelos de vários fornecedores
+raiz = novo_projeto()
+cfg_p = os.path.join(raiz, ".spec/tdd/config.json")
+def config(mudar):
+    cfg = json.load(open(cfg_p)); mudar(cfg); json.dump(cfg, open(cfg_p, "w"))
+def multi(cfg):
+    cfg["executores"]["multi"] = {"fornecedor": "modelo", "comando": [sys.executable, "-c", "pass", "{prompt}", "{modelo}"]}
+    for papel in cfg["papeis"]:
+        cfg["papeis"][papel]["multi"] = "claude-qualquer"
+config(multi)
+rel = story_nova(raiz, "multi", [{"id": "T01", "titulo": "um"}])
+k(raiz, "aprovar", rel, "--por", "dono")
+k(raiz, "modo", rel, "grafo", "--motivo", "teste")
+k(raiz, "publicar", rel)
+os.makedirs(os.path.join(raiz, ".opennjord/skills/tdd-red"))
+open(os.path.join(raiz, ".opennjord/skills/tdd-red/SKILL.md"), "w").write("x")
+card = k(raiz, "pegar", "--executor", "multi", "--no", "red")
+check(card["fornecedor"] == "anthropic", f"fornecedor sai do nome do modelo: {card}")
+check(".opennjord/skills/tdd-red/SKILL.md" in card["instrucao"], f"instrução aponta o arquivo da skill: {card['instrucao']}")
+k(raiz, "travar-testes", rel, "T01", teste(raiz, "m.test.js"))
+k(raiz, "concluir", card["id"], "--no", "red", "--resultado", "pass")
+for no in ("green", "refactor", "complexidade", "mutacao"):
+    passa(raiz, "multi", no)
+_, r = passa(raiz, "multi", "entrega", extra=("--commit", "aaa111"))
+check(r["story_status"] == "fechamento", f"multi entrega a task: {r}")
+check(estado(raiz, rel)["tasks"]["T01"]["nos"]["green"]["fornecedor"] == "anthropic", "estado guarda o fornecedor do green")
+check(k(raiz, "pegar", "--executor", "claude", rc=4)["card"] is None, "claude não revisa green feito com modelo da Anthropic")
+check(k(raiz, "pegar", "--executor", "multi", rc=4)["card"] is None, "multi com modelo da Anthropic também não revisa")
+config(lambda c: c["papeis"]["revisor"].update(multi="auto"))
+check("sem fornecedor conhecido" in k(raiz, "pegar", "--executor", "multi", rc=3), "modelo sem fornecedor conhecido é recusado")
+check("sem fornecedor conhecido" in k(raiz, "trabalhar", "--executor", "multi", "--uma", rc=3), "trabalhar também recusa")
+config(lambda c: c["papeis"]["revisor"].update(multi="gpt-qualquer"))
+rev = k(raiz, "pegar", "--executor", "multi")
+check(rev["no"] == "revisao" and rev["fornecedor"] == "openai", f"o mesmo executor revisa com modelo de outro fornecedor: {rev}")
+config(lambda c: c["executores"]["multi"].pop("fornecedor"))
+check("sem fornecedor conhecido" in k(raiz, "pegar", "--executor", "multi", rc=3), "executor sem fornecedor declarado é recusado")
+shutil.rmtree(raiz)
+
+# ===================================== E. copilot e cursor como vêm no config padrão
+raiz = novo_projeto()
+rel = story_nova(raiz, "copilot", [{"id": "T01", "titulo": "um"}])
+k(raiz, "aprovar", rel, "--por", "dono")
+k(raiz, "modo", rel, "grafo", "--motivo", "teste")
+k(raiz, "publicar", rel)
+check(k(raiz, "pegar", "--executor", "cursor", rc=4)["card"] is None, "cursor vem desligado: sem modelo, não pega card")
+card = k(raiz, "pegar", "--executor", "copilot", "--no", "red")
+check(card["modelo"] == "claude-sonnet-5.5" and card["fornecedor"] == "anthropic", f"copilot pega o red: {card}")
+k(raiz, "travar-testes", rel, "T01", teste(raiz, "c.test.js"))
+k(raiz, "concluir", card["id"], "--no", "red", "--resultado", "pass")
+for no in ("green", "refactor", "complexidade", "mutacao"):
+    passa(raiz, "copilot", no)
+passa(raiz, "copilot", "entrega", extra=("--commit", "bbb222"))
+check(k(raiz, "pegar", "--executor", "claude", rc=4)["card"] is None, "claude não revisa o que o copilot fez com modelo da Anthropic")
+rev = k(raiz, "pegar", "--executor", "copilot")
+check(rev["no"] == "revisao" and rev["modelo"] == "gpt-6.2-sol" and rev["fornecedor"] == "openai",
+      f"copilot revisa com modelo de outro fornecedor: {rev}")
+shutil.rmtree(raiz)
+
 print(f"tdd-selftest: OK — {ok} verificações")
 PYEOF

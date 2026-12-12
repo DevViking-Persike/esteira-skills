@@ -1,7 +1,7 @@
 ---
 name: tdd-fechamento-story
 description: >-
-  Fechamento da story na esteira TDD: revisão cruzada Claude ↔ Codex do diff da
+  Fechamento da story na esteira TDD: revisão cruzada do diff da
   story (o revisor é sempre de outro fornecedor que o autor) e, só quando a
   story toca tela, auth ou dados, QA e segurança. Use quando o card pego for
   dos nós `revisao`, `qa` ou `seguranca`, ou quando o usuário pedir "revisão
@@ -20,7 +20,8 @@ Os cards aparecem sozinhos quando a última task é entregue.
 
 ## Nó `revisao` — revisão cruzada, uma rodada
 O `kanban` só entrega este card a um executor de **fornecedor diferente** do
-autor principal do green (Claude revisa Codex, Codex revisa Claude).
+autor principal do green (ex.: modelo da Anthropic escreveu, modelo da OpenAI
+revisa). Em `copilot` e `cursor` o fornecedor é o do modelo configurado.
 
 1. Diff da story: os commits das tasks (`kanban estado <story.md>` lista os SHAs).
 2. Revise com cinco lentes, citando `path:linha`:

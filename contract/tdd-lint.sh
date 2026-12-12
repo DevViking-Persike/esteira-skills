@@ -69,11 +69,33 @@ print(f"nos: {len(kanban.NOS)} nós do kanban.py conferidos contra o contrato")
 
 # ---- config padrão × contrato ----------------------------------------------
 cfg = json.loads(read("skills/esteira-tdd/templates/config.json") or "{}")
+entrada_txt = read("skills/esteira-tdd/SKILL.md") or ""
 for k, v in limites.items():
     if cfg.get(k) != v:
         fail("limites", f"{k}: config padrão = {cfg.get(k)!r}, contrato = {v}")
 papeis = cfg.get("papeis", {})
 print(f"limites: {limites}")
+
+# ---- executores do config padrão: comando, fornecedor e modelo por papel ----
+executores = cfg.get("executores", {})
+for nome, exe in executores.items():
+    cmd = exe.get("comando") or []
+    if not cmd or "{prompt}" not in " ".join(cmd):
+        fail("executor", f"`{nome}`: `comando` precisa existir e levar `{{prompt}}`")
+    if not exe.get("fornecedor"):
+        fail("executor", f"`{nome}`: sem `fornecedor` (a revisão cruzada depende dele)")
+    if nome not in entrada_txt:
+        fail("entrada", f"esteira-tdd/SKILL.md não cita o executor `{nome}`")
+for papel, mapa in papeis.items():
+    for nome, modelo in mapa.items():
+        if nome not in executores:
+            fail("executor", f"papel `{papel}` cita o executor `{nome}`, que não está em `executores`")
+        elif modelo and not kanban.fornecedor(cfg, nome, modelo):
+            fail("executor", f"papel `{papel}`: modelo `{modelo}` de `{nome}` não casa com nenhum padrão de `fornecedores_modelo`")
+    for nome in executores:
+        if nome not in mapa:
+            fail("executor", f"papel `{papel}` não diz o modelo de `{nome}` (use null se ele não pega esse papel)")
+print(f"executores: {sorted(executores)} com comando, fornecedor e modelo por papel")
 
 # ---- skills: cabeçalho, modelo por papel, agents/openai.yaml ---------------
 entrada = read("skills/esteira-tdd/SKILL.md") or ""

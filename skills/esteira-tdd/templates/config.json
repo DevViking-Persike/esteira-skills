@@ -17,15 +17,22 @@
   "executores": {
     "claude": {"fornecedor": "anthropic", "comando": ["claude", "-p", "{prompt}", "--model", "{modelo}"]},
     "codex":  {"fornecedor": "openai",    "comando": ["codex", "exec", "-m", "{modelo}", "{prompt}"]},
-    "dsh":    {"fornecedor": "deepseek",  "comando": ["dsh", "--profile", "headless", "{prompt}"]}
+    "dsh":    {"fornecedor": "deepseek",  "comando": ["dsh", "--profile", "headless", "{prompt}"]},
+    "copilot": {"fornecedor": "modelo",   "comando": ["copilot", "-p", "{prompt}", "--model={modelo}"]},
+    "cursor":  {"fornecedor": "modelo",   "comando": ["cursor-agent", "-p", "{prompt}", "--model", "{modelo}"]}
+  },
+  "fornecedores_modelo": {
+    "claude*": "anthropic", "opus*": "anthropic", "sonnet*": "anthropic", "haiku*": "anthropic", "fable*": "anthropic",
+    "gpt*": "openai", "o[0-9]*": "openai", "codex*": "openai",
+    "gemini*": "google", "deepseek*": "deepseek", "grok*": "xai", "composer*": "cursor"
   },
   "papeis": {
-    "refinador":     {"claude": "opus",   "codex": "gpt-6.3-astra", "dsh": null},
-    "testador":      {"claude": "sonnet", "codex": "gpt-6.3-astra", "dsh": "perfil"},
-    "implementador": {"claude": "sonnet", "codex": "gpt-6.3-astra", "dsh": "perfil"},
-    "verificador":   {"claude": "haiku",  "codex": "gpt-6.3-astra", "dsh": "perfil"},
-    "revisor":       {"claude": "opus",   "codex": "gpt-6.3-astra", "dsh": null},
-    "qa":            {"claude": "sonnet", "codex": "gpt-6.3-astra", "dsh": null},
-    "seguranca":     {"claude": "opus",   "codex": "gpt-6.3-astra", "dsh": null}
+    "refinador":     {"claude": "opus",   "codex": "gpt-6.3-astra", "dsh": null,     "copilot": "claude-opus-5.5",   "cursor": null},
+    "testador":      {"claude": "sonnet", "codex": "gpt-6.3-astra", "dsh": "perfil", "copilot": "claude-sonnet-5.5", "cursor": null},
+    "implementador": {"claude": "sonnet", "codex": "gpt-6.3-astra", "dsh": "perfil", "copilot": "claude-sonnet-5.5", "cursor": null},
+    "verificador":   {"claude": "haiku",  "codex": "gpt-6.3-astra", "dsh": "perfil", "copilot": "claude-haiku-5.5",  "cursor": null},
+    "revisor":       {"claude": "opus",   "codex": "gpt-6.3-astra", "dsh": null,     "copilot": "gpt-6.2-sol",       "cursor": null},
+    "qa":            {"claude": "sonnet", "codex": "gpt-6.3-astra", "dsh": null,     "copilot": "claude-sonnet-5.5", "cursor": null},
+    "seguranca":     {"claude": "opus",   "codex": "gpt-6.3-astra", "dsh": null,     "copilot": "claude-opus-5.5",   "cursor": null}
   }
 }
