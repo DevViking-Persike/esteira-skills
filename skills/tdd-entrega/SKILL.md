@@ -19,7 +19,8 @@ Fecha a task com **um** commit. Não faz push.
 
 ## Passos
 1. `kanban verificar-testes <story.md> <TNN>` — testes travados intactos.
-2. `comandos.teste` (todos) verde, mais build e lint do projeto.
+2. `comandos.teste` (todos) verde, mais `comandos.build` e `comandos.lint` se
+   estiverem preenchidos (vazio = o projeto não tem; diga isso na evidência).
 3. Confira o diff (`git status`, `git diff HEAD`): tudo dentro do **escopo de
    escrita** da task; nenhum arquivo temporário (`.spec/kanban/` já é ignorado).
 4. `#### Documentação` da task preenchida e fiel ao que ficou.

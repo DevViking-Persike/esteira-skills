@@ -26,7 +26,7 @@ Você **mede e relata**. Não edita código nem teste.
 2. Calcule a nota **das linhas alteradas** a partir do relatório
    (`comandos.relatorio_mutacao`, formato `mutation.json`):
    ```bash
-   nota            # usa relatório e piso do config; --piso N / --relatorio <arq> para variar
+   python3 .opennjord/tools/tdd/mutacao_diff.py   # relatório e piso do config; --piso N / --relatorio <arq>
    ```
    `nota = (mortos + timeout) / (mortos + timeout + sobreviventes + sem cobertura)`.
    Arquivo de produção alterado que o relatório não cobre reprova.

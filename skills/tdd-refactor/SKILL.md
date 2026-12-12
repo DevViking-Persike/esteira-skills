@@ -27,8 +27,10 @@ está no histórico da task — comece por ela.
 1. Refatore **só o que a task tocou**: nomes, duplicação, função longa,
    condicionais aninhadas. Passos pequenos, rodando `comandos.teste` a cada um.
 2. **Complexidade ≤ teto** (`teto_complexidade`, padrão 10) em toda função
-   tocada. Meça você mesmo com `comandos.complexidade` antes de concluir; o nó
-   `complexidade` mede de novo, de forma independente.
+   tocada. Meça você mesmo com `comandos.complexidade` **só nos arquivos do
+   diff** (`git diff --name-only HEAD` + arquivos novos) antes de concluir — sem
+   a lista, a ferramenta varre o projeto inteiro, inclusive pastas temporárias.
+   O nó `complexidade` mede de novo, de forma independente.
    - Função **antiga** que já estava acima do teto: não pode piorar. Baixar é
      bem-vindo, mas não é exigido nesta task; registre o débito na documentação.
 3. **Volta da mutação com código morto:** remova o trecho que nenhum teste

@@ -297,10 +297,29 @@ def conferir_fornecedores(cfg, executor):
                    f"`executores.{executor}.fornecedor` ou um padrão em `fornecedores_modelo` do config")
 
 
-def parar(st, alvo, no, motivo):
+def parar(st, alvo, no, motivo, tipo="voltas"):
     alvo["status"] = "parada"
     st["status"] = "parada"
-    st["parada"] = {"no": no, "motivo": motivo, "quando": agora()}
+    st["parada"] = {"no": no, "motivo": motivo, "quando": agora(), "tipo": tipo}
+
+
+def devolver_card(raiz, card, motivo):
+    """Devolve o card à fila. Na terceira devolução estaciona o card e para a story:
+    ninguém conseguiu executar o nó, e só uma decisão humana (`retomar`) reabre."""
+    card["devolucoes"] = card.get("devolucoes", 0) + 1
+    destino = "parado" if card["devolucoes"] > 2 else "a-fazer"
+    mover_card(raiz, card, "fazendo", destino, executor=None, ultima_devolucao=motivo)
+    if destino == "parado":
+        arq = os.path.join(raiz, card["story_arquivo"])
+        texto, st = carregar_story(arq)
+        alvo = st["tasks"][card["task"]] if card["task"] else st["fechamento"]
+        if card["no"] == "*" or card.get("rodada") == alvo["rodada"]:      # card de rodada antiga não para nada
+            no = (alvo["pendentes"] or ["red"])[0] if card["no"] == "*" else card["no"]
+            parar(st, alvo, no, f"card {card['id']} devolvido {card['devolucoes']} vezes sem concluir "
+                                f"(último motivo: {motivo})", tipo="devolucao")
+            remover_pendentes(raiz, st["story"], task=card["task"])
+            salvar_story(arq, texto, st)
+    return destino
 
 
 def avancar_story(raiz, cfg, st, story_arq):
@@ -550,6 +569,7 @@ def instrucao(card, raiz):
 
 
 def pegar(raiz, cfg, executor, papel=None, story=None, no=None):
+    os.makedirs(os.path.join(dir_kanban(raiz), "tmp"), exist_ok=True)   # rascunho dos medidores
     for card in listar_cards(raiz, "a-fazer"):
         if not elegivel(cfg, card, executor, papel, story, no):
             continue
@@ -740,9 +760,7 @@ def cmd_devolver(a):
         col, card = achar_card(raiz, a.card)
         if col != "fazendo":
             raise Erro(f"card está em `{col}`, não em `fazendo`")
-        card["devolucoes"] = card.get("devolucoes", 0) + 1
-        destino = "parado" if card["devolucoes"] > 2 else "a-fazer"
-        mover_card(raiz, card, "fazendo", destino, executor=None, ultima_devolucao=a.motivo)
+        destino = devolver_card(raiz, card, a.motivo)
     print(json.dumps({"card": card["id"], "coluna": destino, "devolucoes": card["devolucoes"]},
                      ensure_ascii=False))
 
@@ -777,7 +795,7 @@ def cmd_verificar(a):
 
 
 def cmd_retomar(a):
-    """Depois de uma parada por limite de voltas: decisão humana reabre o nó."""
+    """Depois de uma parada (limite de voltas ou card devolvido 3 vezes): decisão humana reabre o nó."""
     raiz = a.raiz
     cfg = carregar_config(raiz)
     with trava(raiz):
@@ -785,7 +803,15 @@ def cmd_retomar(a):
         if st["status"] != "parada":
             raise Erro("a story não está parada")
         no = st["parada"]["no"]
-        if no in NOS_STORY:
+        if st["parada"].get("tipo") == "devolucao":       # ninguém executou: reabre o que estava pendente
+            if no in NOS_STORY:
+                st["fechamento"].pop("status", None)
+                st["status"] = "fechamento"
+            else:
+                tid = next(k for k, t in st["tasks"].items() if t["status"] == "parada")
+                st["tasks"][tid]["status"] = "em_execucao"
+                st["status"] = "em_execucao"
+        elif no in NOS_STORY:
             f = st["fechamento"]
             f["voltas"][no] = 0
             f.pop("status", None)
@@ -898,15 +924,13 @@ def cmd_trabalhar(a):
                   f"Card {card['id']}. {card['instrucao']}")
         cmd = [x.replace("{prompt}", prompt).replace("{modelo}", str(card["modelo"])) for x in exe["comando"]]
         print(f"[trabalhar] {card['id']} → {cmd[0]} ({card['modelo']})", file=sys.stderr)
-        rc = subprocess.run(cmd, cwd=raiz).returncode
+        # stdin fechado: CLI que lê a entrada padrão (ex.: `codex exec`) não fica esperando o terminal
+        rc = subprocess.run(cmd, cwd=raiz, stdin=subprocess.DEVNULL).returncode
         col, _ = achar_card(raiz, card["id"])
         if col == "fazendo":
             with trava(raiz):
                 _, c = achar_card(raiz, card["id"])
-                c["devolucoes"] = c.get("devolucoes", 0) + 1
-                destino = "parado" if c["devolucoes"] > 2 else "a-fazer"
-                mover_card(raiz, c, "fazendo", destino, executor=None,
-                           ultima_devolucao=f"executor saiu (rc={rc}) sem concluir")
+                destino = devolver_card(raiz, c, f"executor saiu (rc={rc}) sem concluir")
             print(f"[trabalhar] {card['id']} não foi concluído → {destino}", file=sys.stderr)
         feitos += 1
         if a.uma or feitos >= a.max:

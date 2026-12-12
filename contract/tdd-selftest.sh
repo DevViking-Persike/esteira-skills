@@ -99,7 +99,7 @@ check(r["proximos"] == ["green"], f"red → green: {r}")
 
 # green: teste alterado é recusado
 card = k(raiz, "pegar", "--executor", "codex")
-check(card["no"] == "green" and card["modelo"] == "gpt-6.3-astra", f"card green do codex: {card}")
+check(card["no"] == "green" and card["modelo"] == "gpt-6.2-astra", f"card green do codex: {card}")
 teste(raiz, "a.test.js", "expectativa mexida")
 check("alterados" in k(raiz, "concluir", card["id"], "--no", "green", "--resultado", "pass", rc=3),
       "green com teste alterado tem de ser recusado")
@@ -248,6 +248,18 @@ check(r["cards_processados"] == 1, f"trabalhar processou um card: {r}")
 af = os.listdir(os.path.join(raiz, ".spec/kanban/a-fazer"))
 check(len(af) == 1 and json.load(open(os.path.join(raiz, ".spec/kanban/a-fazer", af[0])))["devolucoes"] == 1,
       "card devolvido a a-fazer com 1 devolução")
+k(raiz, "trabalhar", "--executor", "mudo", "--max", "2")
+est = estado(raiz, rel)
+check(est["status"] == "parada" and est["parada"]["tipo"] == "devolucao", f"3ª devolução para a story: {est['parada']}")
+check(len(os.listdir(os.path.join(raiz, ".spec/kanban/parado"))) == 1 and not os.listdir(os.path.join(raiz, ".spec/kanban/a-fazer")),
+      "card estacionado em parado e fila vazia")
+antes = estado(raiz, rel)["tasks"]
+pend = {t: v["pendentes"] for t, v in antes.items() if v["status"] == "parada"}
+check("nada a publicar" in k(raiz, "publicar", rel, rc=3), "publicar não contorna a parada")
+r = k(raiz, "retomar", rel, "--por", "dono", "--motivo", "executor corrigido")
+tid = next(iter(pend))
+check(r["status"] == "em_execucao" and len(r["cards"]) == 1 and estado(raiz, rel)["tasks"][tid]["pendentes"] == pend[tid],
+      f"retomar reabre o mesmo nó pendente: {r}")
 shutil.rmtree(raiz)
 
 # ======================================================== C. medidores

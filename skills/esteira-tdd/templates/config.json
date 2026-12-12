@@ -8,6 +8,8 @@
   "comandos": {
     "teste": "",
     "teste_arquivos": "",
+    "build": "",
+    "lint": "",
     "complexidade": "",
     "complexidade_formato": "",
     "mutacao_diff": "",
@@ -27,12 +29,12 @@
     "gemini*": "google", "deepseek*": "deepseek", "grok*": "xai", "composer*": "cursor"
   },
   "papeis": {
-    "refinador":     {"claude": "opus",   "codex": "gpt-6.3-astra", "dsh": null,     "copilot": "claude-opus-5.5",   "cursor": null},
-    "testador":      {"claude": "sonnet", "codex": "gpt-6.3-astra", "dsh": "perfil", "copilot": "claude-sonnet-5.5", "cursor": null},
-    "implementador": {"claude": "sonnet", "codex": "gpt-6.3-astra", "dsh": "perfil", "copilot": "claude-sonnet-5.5", "cursor": null},
-    "verificador":   {"claude": "haiku",  "codex": "gpt-6.3-astra", "dsh": "perfil", "copilot": "claude-haiku-5.5",  "cursor": null},
-    "revisor":       {"claude": "opus",   "codex": "gpt-6.3-astra", "dsh": null,     "copilot": "gpt-6.2-sol",       "cursor": null},
-    "qa":            {"claude": "sonnet", "codex": "gpt-6.3-astra", "dsh": null,     "copilot": "claude-sonnet-5.5", "cursor": null},
-    "seguranca":     {"claude": "opus",   "codex": "gpt-6.3-astra", "dsh": null,     "copilot": "claude-opus-5.5",   "cursor": null}
+    "refinador":     {"claude": "opus",   "codex": "gpt-6.2-astra", "dsh": null,     "copilot": "claude-opus-5.5",   "cursor": null},
+    "testador":      {"claude": "sonnet", "codex": "gpt-6.2-astra", "dsh": "perfil", "copilot": "claude-sonnet-5.5", "cursor": null},
+    "implementador": {"claude": "sonnet", "codex": "gpt-6.2-astra", "dsh": "perfil", "copilot": "claude-sonnet-5.5", "cursor": null},
+    "verificador":   {"claude": "haiku",  "codex": "gpt-6.2-astra", "dsh": "perfil", "copilot": "claude-haiku-5.5",  "cursor": null},
+    "revisor":       {"claude": "opus",   "codex": "gpt-6.2-astra", "dsh": null,     "copilot": "gpt-6.2-sol",       "cursor": null},
+    "qa":            {"claude": "sonnet", "codex": "gpt-6.2-astra", "dsh": null,     "copilot": "claude-sonnet-5.5", "cursor": null},
+    "seguranca":     {"claude": "opus",   "codex": "gpt-6.2-astra", "dsh": null,     "copilot": "claude-opus-5.5",   "cursor": null}
   }
 }

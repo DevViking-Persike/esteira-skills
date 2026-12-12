@@ -20,9 +20,11 @@ Você **mede e relata**. Não edita código nem teste.
 `medir` = `python3 .opennjord/tools/tdd/complexidade_diff.py`.
 
 ## Passos
-1. Rode `comandos.complexidade` do `.spec/tdd/config.json` nos arquivos do
-   diff (`git diff --name-only HEAD` + arquivos novos) e guarde a saída em
-   `.spec/kanban/tmp/cc-depois.<ext>`. Comando vazio → **não** passe: devolva o
+1. Rode `comandos.complexidade` do `.spec/tdd/config.json` **com os arquivos
+   do diff acrescentados ao fim do comando** (`git diff --name-only HEAD` +
+   arquivos novos; só código, não a story) e guarde a saída em
+   `.spec/kanban/tmp/cc-depois.<ext>`. Sem a lista, a ferramenta varre o projeto
+   inteiro, inclusive pastas temporárias de outras ferramentas. Comando vazio → **não** passe: devolva o
    card (`kanban devolver <card> --motivo "sem comandos.complexidade"`) e avise.
 2. Julgue:
    ```bash

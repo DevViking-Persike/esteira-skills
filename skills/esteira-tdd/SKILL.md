@@ -47,6 +47,7 @@ Cria `.spec/kanban/`, `.spec/tdd/config.json` e copia as ferramentas para
 | Chave | O que é |
 |---|---|
 | `comandos.teste` / `teste_arquivos` | roda todos os testes / só os arquivos passados |
+| `comandos.build` / `lint` | opcionais; a entrega roda os que estiverem preenchidos |
 | `comandos.complexidade` + `complexidade_formato` | mede a complexidade (`eslint-json`, `lizard-csv` ou `tsv`) |
 | `comandos.mutacao_diff` / `mutacao_completa` | mutação nos arquivos do diff / no projeto inteiro |
 | `comandos.relatorio_mutacao` | onde a ferramenta grava o `mutation.json` |
@@ -65,16 +66,20 @@ modelo para a CLI.
 | Papel | Nós | `claude` | `codex` | `copilot` | `cursor` | `dsh` |
 |---|---|---|---|---|---|---|
 | orquestrador | entrada | opus | — | — | — | — |
-| refinador | refinamento | opus | `gpt-6.3-astra` | `claude-opus-5.5` | — | — |
-| testador | red | sonnet | `gpt-6.3-astra` | `claude-sonnet-5.5` | — | perfil |
-| implementador | green, refactor, entrega | sonnet | `gpt-6.3-astra` | `claude-sonnet-5.5` | — | perfil |
-| verificador | complexidade, mutacao, mutação completa | haiku | `gpt-6.3-astra` | `claude-haiku-5.5` | — | perfil |
-| revisor | revisão cruzada | opus | `gpt-6.3-astra` | `gpt-6.2-sol` | — | — |
-| qa / seguranca | fechamento condicional | sonnet / opus | `gpt-6.3-astra` | `claude-sonnet-5.5` / `claude-opus-5.5` | — | — |
+| refinador | refinamento | opus | `gpt-6.2-astra` | `claude-opus-5.5` | — | — |
+| testador | red | sonnet | `gpt-6.2-astra` | `claude-sonnet-5.5` | — | perfil |
+| implementador | green, refactor, entrega | sonnet | `gpt-6.2-astra` | `claude-sonnet-5.5` | — | perfil |
+| verificador | complexidade, mutacao, mutação completa | haiku | `gpt-6.2-astra` | `claude-haiku-5.5` | — | perfil |
+| revisor | revisão cruzada | opus | `gpt-6.2-astra` | `gpt-6.2-sol` | — | — |
+| qa / seguranca | fechamento condicional | sonnet / opus | `gpt-6.2-astra` | `claude-sonnet-5.5` / `claude-opus-5.5` | — | — |
 
 `—` = esse executor não pega cards desse papel. `perfil` = o modelo é o do
 perfil do dsh. Para trocar, edite `papeis` no config (e o `model:` da skill, se
 quiser que o Claude Code interativo acompanhe).
+
+O modelo tem de ser um que **a CLI instalada aceita com a sua conta** (no Codex:
+a lista de `~/.codex/models_cache.json`). Modelo recusado faz o executor sair
+sem concluir: o card é devolvido e, na terceira vez, a story para.
 
 **`cursor` vem desligado** (todos os papéis em `null`): a documentação do
 Cursor CLI não lista os identificadores de modelo. Rode `cursor-agent models`
@@ -172,7 +177,8 @@ kanban trabalhar --executor dsh
 
 Ele pega o card, chama a CLI (`executores.<nome>.comando` do config, com
 `{modelo}` e `{prompt}`) e, se o agente sair sem concluir, devolve o card (na
-terceira devolução o card vai para `parado`).
+terceira devolução o card vai para `parado` e a story **para**: ninguém conseguiu
+executar o nó, e só `kanban retomar` reabre — com o mesmo nó pendente).
 
 | Executor | Comando padrão | Onde lê skills no projeto | Para editar e rodar comandos sem perguntar |
 |---|---|---|---|
@@ -234,7 +240,7 @@ Com o card em mãos, repita até a task ser entregue ou parar:
 | Quando | Comando |
 |---|---|
 | aprovar story + lista (e reajustes) | `kanban aprovar <story.md> --por <nome>` |
-| limite de voltas estourado | `kanban retomar …` |
+| limite de voltas estourado, ou card devolvido 3 vezes | `kanban retomar …` |
 | story construída → pronta | `kanban pronta …` |
 
 ## Anti-patterns
