@@ -1,0 +1,4 @@
+interface:
+  display_name: "TDD Red"
+  short_description: "Testes antes do codigo, falhando por assertiva"
+  default_prompt: "Use $tdd-red para escrever os testes da task e provar o red."

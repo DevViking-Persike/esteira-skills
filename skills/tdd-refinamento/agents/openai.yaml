@@ -1,0 +1,4 @@
+interface:
+  display_name: "TDD Refinamento"
+  short_description: "Perguntas de refinamento e lista de tasks da story"
+  default_prompt: "Use $tdd-refinamento para refinar a story e montar a lista de tasks com aceite."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "TDD Refactor"
+  short_description: "Limpeza sem mudar comportamento, complexidade no teto"
+  default_prompt: "Use $tdd-refactor para refatorar a task mantendo os testes verdes."

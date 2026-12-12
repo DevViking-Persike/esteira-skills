@@ -1,0 +1,118 @@
+# tdd-contract.yaml — FIXTURE canônica da esteira TDD (skills `esteira-tdd` + `tdd-*`)
+#
+# ⚠️  NÃO é fonte de runtime, igual ao `pipeline-contract.yaml`. O runtime é o
+#     `skills/esteira-tdd/scripts/kanban.py` + o bloco de estado de cada story.
+#     Este arquivo trava a deriva: o `tdd-lint.sh` confere que skills, cabeçalhos
+#     (modelo/papel), a tabela de nós do kanban.py e o config padrão batem com ele.
+#
+#   sprint (pasta) > story (1 arquivo) > tasks (1 task = 1 commit)
+#   task:   red → green → refactor → [complexidade ∥ mutacao] → entrega
+#   story:  revisao → [qa] [seguranca]   (condicionais: toca tela/auth/dados)
+#   sprint: mutacao-completa (relatório)
+
+schema: 1
+kind: tdd-contract
+
+homes:
+  story:            .spec/sprints/sprint-NN-<tema>/story-NN-<slug>.md   # story + tasks + docs + estado
+  relatorio_sprint: .spec/sprints/sprint-NN-<tema>/relatorio-mutacao.md # único arquivo próprio da sprint
+  kanban:           .spec/kanban/                                       # fila local (gitignored)
+  config:           .spec/tdd/config.json                               # comandos, executores, modelos por papel
+  ferramentas:      .opennjord/tools/tdd/                               # kanban.py + medidores (instalados pelo init)
+
+limites:
+  limite_voltas: 3
+  piso_mutacao: 80
+  teto_complexidade: 10
+
+# falha_volta_para: nós que podem ser donos de uma falha (o primeiro é o padrão).
+nos:
+  - id: entrada
+    skill: esteira-tdd
+    papel: orquestrador
+    escopo: story
+    modelo: opus
+
+  - id: refinamento
+    skill: tdd-refinamento
+    papel: refinador
+    escopo: story
+    modelo: opus
+    parada_humana: aprovar            # story + lista aprovadas juntas
+
+  - id: red
+    skill: tdd-red
+    papel: testador
+    escopo: task
+    modelo: sonnet
+    falha_volta_para: [red]
+
+  - id: green
+    skill: tdd-green
+    papel: implementador
+    escopo: task
+    modelo: sonnet
+    falha_volta_para: [green, red]
+
+  - id: refactor
+    skill: tdd-refactor
+    papel: implementador
+    escopo: task
+    modelo: sonnet
+    falha_volta_para: [refactor, green]
+
+  - id: complexidade
+    skill: tdd-complexidade
+    papel: verificador
+    escopo: task
+    modelo: haiku
+    paralelo_com: mutacao
+    falha_volta_para: [refactor]
+
+  - id: mutacao
+    skill: tdd-mutacao
+    papel: verificador
+    escopo: task
+    modelo: haiku
+    paralelo_com: complexidade
+    falha_volta_para: [red, refactor]
+
+  - id: entrega
+    skill: tdd-entrega
+    papel: implementador
+    escopo: task
+    modelo: sonnet
+    falha_volta_para: [entrega, green]
+
+  - id: revisao
+    skill: tdd-fechamento-story
+    papel: revisor
+    escopo: story
+    modelo: opus
+    falha_volta_para: [revisao]
+
+  - id: qa
+    skill: tdd-fechamento-story
+    papel: qa
+    escopo: story
+    condicao: toca.tela ou toca.dados
+    falha_volta_para: [qa]
+
+  - id: seguranca
+    skill: tdd-fechamento-story
+    papel: seguranca
+    escopo: story
+    condicao: toca.auth ou toca.dados
+    falha_volta_para: [seguranca]
+
+  - id: mutacao-completa
+    skill: tdd-fechamento-sprint
+    papel: verificador
+    escopo: sprint
+    modelo: haiku
+    falha_volta_para: []
+
+paradas_humanas:
+  aprovar: story + lista de tasks aprovadas juntas (e cada reajuste)
+  retomar: limite de voltas estourado
+  pronta:  story construída vira pronta

@@ -1,0 +1,4 @@
+interface:
+  display_name: "TDD Green"
+  short_description: "Minimo de codigo para os testes passarem"
+  default_prompt: "Use $tdd-green para fazer os testes travados passarem."

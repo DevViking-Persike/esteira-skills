@@ -1,0 +1,4 @@
+interface:
+  display_name: "TDD Entrega"
+  short_description: "Validacao final e commit unico da task"
+  default_prompt: "Use $tdd-entrega para validar e commitar a task."

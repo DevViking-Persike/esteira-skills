@@ -1,0 +1,4 @@
+interface:
+  display_name: "TDD Fechamento da Sprint"
+  short_description: "Mutacao completa como relatorio"
+  default_prompt: "Use $tdd-fechamento-sprint para gerar o relatorio de mutacao da sprint."

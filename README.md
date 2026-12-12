@@ -111,6 +111,50 @@ Cada item do Plano de Sprints (saída do `/discovery`) reabre o ciclo
 `10→20→25→30→40` como um novo sprint — ver `## Como os modos encadeiam` em
 `discovery/SKILL.md`.
 
+## Esteira TDD (trilha enxuta: sprint > story > tasks)
+
+Trilha independente da esteira por disciplina acima: não usa discovery de
+sprint, gate de arquitetura nem documento por etapa. Um arquivo por story
+guarda a story, as tasks (com a documentação de cada uma) e o estado.
+
+```
+story:  /tdd-refinamento ──aprovação do dono (story + lista)──► modo (grafo|loop) ──► kanban local
+task:   red ─► green ─► refactor ─►┬─ complexidade (≤10) ─┬─► entrega (1 task = 1 commit)
+                                   └─ mutacao no diff (≥80%) ┘
+        falha volta ao nó dono · limite de 3 voltas · estourou, para e chama o dono
+story:  revisão cruzada Claude ↔ Codex ─► QA / segurança só se toca tela, auth ou dados
+sprint: mutação completa como relatório (não é gate)
+```
+
+| Skill | Nó | Papel | Modelo (Claude) |
+|---|---|---|---|
+| **`esteira-tdd`** | entrada: prepara o projeto, escolhe o modo, define modelos, opera o kanban | orquestrador | opus |
+| `tdd-refinamento` | perguntas de refinamento → tasks com aceite, dúvidas e riscos | refinador | opus |
+| `tdd-red` | testes primeiro, falhando por assertiva; trava os testes | testador | sonnet |
+| `tdd-green` | mínimo de código para passar, sem tocar nos testes | implementador | sonnet |
+| `tdd-refactor` | limpeza sem mudar comportamento, complexidade no teto | implementador | sonnet |
+| `tdd-complexidade` | mede a complexidade das funções tocadas pelo diff | verificador | haiku |
+| `tdd-mutacao` | nota de mutação das linhas alteradas | verificador | haiku |
+| `tdd-entrega` | validação final e commit único da task | implementador | sonnet |
+| `tdd-fechamento-story` | revisão cruzada; QA e segurança condicionais | revisor | opus |
+| `tdd-fechamento-sprint` | mutação completa → relatório da sprint | verificador | haiku |
+
+Cada agente carrega só a skill do gate que pegou. O **kanban local**
+(`.spec/kanban/`, fila em arquivos) é de onde Claude Code, Codex e dsh pegam
+cards — `kanban.py pegar --executor claude|codex|dsh`, ou o laço sem interação
+`kanban.py trabalhar --executor …`. A verdade é o bloco de estado da story; o
+kanban é reconstruível a partir dele.
+
+```bash
+python3 skills/esteira-tdd/scripts/kanban.py --raiz <projeto> init   # .spec/kanban, .spec/tdd/config.json, .opennjord/tools/tdd/
+bash contract/tdd-lint.sh        # skills × contrato (contract/tdd-contract.yaml)
+bash contract/tdd-selftest.sh    # máquina de estados e medidores num repositório descartável
+```
+
+Comandos de teste, complexidade e mutação são do projeto e ficam em
+`.spec/tdd/config.json`; comando vazio faz o gate parar, não passar. A instalação
+é a mesma das demais skills (copie `esteira-tdd` e `tdd-*`).
+
 ## Instalação
 
 **Global** (todos os projetos, sem ponte — o Claude Code lê `~/.claude/skills`

@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "limite_voltas": 3,
+  "piso_mutacao": 80,
+  "teto_complexidade": 10,
+  "fontes": [],
+  "testes": ["**/*.test.*", "**/*.spec.*", "**/test/**", "**/tests/**", "**/__tests__/**"],
+  "comandos": {
+    "teste": "",
+    "teste_arquivos": "",
+    "complexidade": "",
+    "complexidade_formato": "",
+    "mutacao_diff": "",
+    "mutacao_completa": "",
+    "relatorio_mutacao": "reports/mutation/mutation.json"
+  },
+  "executores": {
+    "claude": {"fornecedor": "anthropic", "comando": ["claude", "-p", "{prompt}", "--model", "{modelo}"]},
+    "codex":  {"fornecedor": "openai",    "comando": ["codex", "exec", "-m", "{modelo}", "{prompt}"]},
+    "dsh":    {"fornecedor": "deepseek",  "comando": ["dsh", "--profile", "headless", "{prompt}"]}
+  },
+  "papeis": {
+    "refinador":     {"claude": "opus",   "codex": "gpt-6.3-astra", "dsh": null},
+    "testador":      {"claude": "sonnet", "codex": "gpt-6.3-astra", "dsh": "perfil"},
+    "implementador": {"claude": "sonnet", "codex": "gpt-6.3-astra", "dsh": "perfil"},
+    "verificador":   {"claude": "haiku",  "codex": "gpt-6.3-astra", "dsh": "perfil"},
+    "revisor":       {"claude": "opus",   "codex": "gpt-6.3-astra", "dsh": null},
+    "qa":            {"claude": "sonnet", "codex": "gpt-6.3-astra", "dsh": null},
+    "seguranca":     {"claude": "opus",   "codex": "gpt-6.3-astra", "dsh": null}
+  }
+}

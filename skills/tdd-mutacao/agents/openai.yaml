@@ -1,0 +1,4 @@
+interface:
+  display_name: "TDD Mutacao"
+  short_description: "Teste de mutacao no diff da task"
+  default_prompt: "Use $tdd-mutacao para calcular a nota de mutacao das linhas alteradas."

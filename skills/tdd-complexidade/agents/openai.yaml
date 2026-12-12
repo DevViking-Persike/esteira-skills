@@ -1,0 +1,4 @@
+interface:
+  display_name: "TDD Complexidade"
+  short_description: "Complexidade ciclomatica do diff da task"
+  default_prompt: "Use $tdd-complexidade para medir a complexidade das funcoes tocadas."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "TDD Fechamento da Story"
+  short_description: "Revisao cruzada e QA/seguranca condicionais"
+  default_prompt: "Use $tdd-fechamento-story para executar o no de fechamento do card."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Esteira TDD"
+  short_description: "Entrada da esteira TDD: modo, modelos e kanban"
+  default_prompt: "Use $esteira-tdd para refinar, publicar e executar a story no kanban local."
