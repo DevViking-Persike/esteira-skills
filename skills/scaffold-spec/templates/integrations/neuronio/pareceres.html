@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Revisão da entrega · Esteira</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f4;color:#18363b;font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:94%;max-width:1160px;margin:auto;padding-bottom:30px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{padding:18px 0;border-bottom:1px solid #d7e3df;font-size:13px}a{color:#00695d;text-underline-offset:3px}
+h1,h2,p{margin:0}h1{font-size:clamp(28px,4vw,43px);letter-spacing:-.045em;line-height:1.15;margin:24px 0 10px}
+h2{font-size:19px;letter-spacing:-.02em}p,small,header{color:#486369}small{font-size:13px}
+.tag{color:#007568;letter-spacing:.11em;font-size:11px;text-transform:uppercase;font-weight:750}
+label{font-weight:550;font-size:14px}select{font:inherit;background:white;border:1px solid #96b3ad;padding:10px 12px;border-radius:8px;color:inherit;max-width:100%;min-width:0}
+#pedido{display:flex;flex-direction:column;gap:5px;min-width:0;max-width:100%}input{width:17px;height:17px;vertical-align:middle;accent-color:#00695d}#opcoes{margin:24px 0 16px;align-items:end}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:17px}.cards>div,article{background:white;border-radius:13px;border:1px solid #d4e2de;padding:17px}
+.cards strong{display:block;font-size:clamp(22px,3vw,29px);font-weight:650;letter-spacing:-.04em;line-height:1.45}.cards p{font-size:13px}
+article{padding:19px;margin:10px 0 14px;overflow-wrap:anywhere}article h2{font-size:17px}article h2 small{font-weight:500;margin-right:9px;color:#007164}
+.colunas{display:grid;grid-template-columns:1fr 1.15fr 1.35fr;gap:16px;border-top:1px solid #e0ebe7;margin-top:13px;padding-top:13px}
+.colunas>div+div{border-left:1px solid #e0ebe7;padding-left:18px}.colunas b{font-size:13px;color:#4a6569;font-weight:550}
+.colunas strong{display:block;font-size:16px;margin:4px 0}.colunas p{font-size:13px}
+.rever{color:#9b420f}.ok{color:#006858}summary{cursor:pointer;color:#006858;font-size:13px;margin-top:6px}
+details small{display:block}.nota{border-radius:9px;background:#e0eee9;color:#22564f;padding:12px 16px;margin:14px 0}
+@media(max-width:760px){.cards{grid-template-columns:1fr 1fr;gap:8px}.cards>div{padding:12px}.colunas{grid-template-columns:1fr;gap:12px}.colunas>div+div{border:0;border-top:1px solid #e0ebe7;padding:10px 0 0}article{padding:14px}body{font-size:14px}#opcoes label{width:100%}}
+</style></head><body><main>
+<header><a href="index.html">← Andamento do trabalho</a><span id="hora"></span></header>
+<h1>Revisão da entrega</h1>
+<p>Compare o pedido, a declaração do executor e as provas da versão atual. A segunda opinião sinaliza o que precisa de atenção.</p>
+<div class="row" id="opcoes"><label id="pedido">Pedido ou tarefa<select id="escolha"></select></label>
+<label><input type="checkbox" id="filtro"> Só itens para revisar</label></div>
+<div aria-live="polite"><div class="cards" id="resumo"></div><div id="avisos"></div>
+<div class="row"><h2 id="grupo"></h2><small id="contagem"></small></div><div id="itens"></div></div>
+<p class="nota">As três análises usam regras locais. Um teste cobre somente o que ele verificou. A fidelidade considera declarações explícitas com teste local atual e sem conflito ou bloqueio. O aceite continua com o responsável pela etapa.</p>
+</main><script>
+const dados=__PARECERES__;
+const $=id=>document.getElementById(id);
+function add(parent,tag,txt,classe){const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(classe)e.className=classe;parent.append(e);return e}
+const declarado={concluido:'Declarado concluído',falhou:'Falha relatada',pendente:'Pendente',bloqueado:'Bloqueado',na:'Informado como inaplicável',omitido:'Item omitido',null:'Sem resposta'};
+const provas={pass:'Teste passou',fail:'Teste falhou',vencida:'Teste de outra versão',criterio_alterado:'Critério alterado',arquivo_indisponivel:'Arquivo indisponível',invalida:'Recibo inválido',ausente:'Sem teste local'};
+const parecer={compativel:'Relato compatível',divergencia:'Relato divergente',conflito:'Fontes em conflito',omissao:'Critério omitido',sem_resposta:'Falta o relato',falha_relatada:'Falha relatada corretamente',versao_distinta:'Prova desatualizada',prova_invalida:'Prova indisponível',fonte_declarada:'Origem a conferir',bloqueio:'Há um bloqueio',sem_comprovacao:'Conclusão sem prova',inconclusivo:'Revisão necessária'};
+const data=s=>new Date(s).toLocaleString('pt-BR');
+$('hora').textContent='Leitura de '+data(dados.leitura);
+for(const r of dados.revisoes)$('escolha').add(new Option(r.id+' · '+r.titulo,r.id));
+if(dados.revisoes.some(r=>r.id===location.hash.slice(1)))$('escolha').value=location.hash.slice(1);
+for(const a of dados.avisos)add($('avisos'),'p',a,'rever');
+function mostrar(){
+ const r=dados.revisoes.find(q=>q.id===$('escolha').value);
+ $('resumo').replaceChildren();$('itens').replaceChildren();
+ if(!r){$('opcoes').hidden=true;$('grupo').textContent='Nenhuma revisão disponível.';return}
+ const s=r.resumo;
+ const taxa=s.fidelidade_pct==null?'Sem nota':s.fidelidade_pct.toLocaleString('pt-BR')+'%';
+ for(const [t,n,info] of [['Testes atuais',s.com_teste_local+' / '+s.total,'critérios com resultado'],['Testes positivos',s.testes_positivos+' / '+s.com_teste_local,'entre os testes atuais'],['Fidelidade',taxa,s.comparaveis?s.fieis+' de '+s.comparaveis+' comparáveis':'Sem comparação possível'],['Revisão humana',s.revisar,'itens sinalizados']]){
+ const card=add($('resumo'),'div');add(card,'small',t);add(card,'strong',n);add(card,'p',info)}
+ $('grupo').textContent=r.id+' · '+r.tipo+' · '+r.etapa;
+ const lista=r.criterios.filter(c=>!$('filtro').checked||c.segunda_opiniao.revisar);
+ $('contagem').textContent=lista.length+' de '+s.total+' critérios';
+ if(!lista.length)add($('itens'),'p','Nenhum alerta para este pedido.','nota');
+ for(const c of lista){
+  const ex=c.execucao,ev=c.evidencias,pr=ev.prova_local,op=c.segunda_opiniao;
+  const card=add($('itens'),'article'),titulo=add(card,'h2');add(titulo,'small',c.id);titulo.append(document.createTextNode(ex.criterio));
+  const partes=add(card,'div',undefined,'colunas');
+  const a=add(partes,'div');add(a,'b','1 · Execução');add(a,'strong',declarado[ex.declarado]);
+  add(a,'p',({teste_positivo:'Critério coberto pelo teste.',teste_negativo:'O teste não confirmou o critério.',sem_teste_atual:'Sem teste atual para este critério.'})[ex.atendimento]);
+  if(ex.registro)add(a,'p',ev.referencia_manual?'Há uma referência manual.':'Registro manual · '+ex.registro);
+  const e=add(partes,'div');add(e,'b','2 · Evidências');add(e,'strong',provas[pr.estado],pr.estado==='pass'?'ok':'');
+  if(ev.informados.length)add(e,'p','Resultado declarado · '+ev.informados.join(', '));
+  if(ev.avisos.includes('revisao_ausente_ou_distinta'))add(e,'p','Há prova de versão ausente ou diferente.');
+  if(pr.fim){add(e,'p',data(pr.fim));const det=add(e,'details');add(det,'summary','Conferir registro');add(det,'small',pr.programa+' · saída '+pr.saida);for(const f of pr.arquivos||[])add(det,'small',f);add(det,'small','Versão SHA-256 · '+pr.revisao);add(det,'small','Comando SHA-256 · '+pr.comando_sha256)}
+  const o=add(partes,'div');add(o,'b','3 · Segunda opinião');add(o,'strong',parecer[op.estado],op.revisar?'rever':'ok');add(o,'p',op.acao);
+  if(op.motivos.length>1)add(o,'small',op.motivos.slice(1).map(k=>parecer[k]).join(' · '));
+ }
+}
+$('escolha').onchange=()=>{location.hash=$('escolha').value;mostrar()};$('filtro').onchange=mostrar;
+window.addEventListener('hashchange',()=>{if(dados.revisoes.some(r=>r.id===location.hash.slice(1))){$('escolha').value=location.hash.slice(1);mostrar()}});mostrar();
+</script></body></html>
