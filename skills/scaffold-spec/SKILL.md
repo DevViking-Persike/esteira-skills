@@ -326,6 +326,10 @@ cp -RL $S/rules/eng/. .opennjord/rules/eng/
 cp -L $S/rules/seguranca.md $S/rules/fluxo-desenvolvimento.md $S/rules/README.md .opennjord/rules/ 2>/dev/null || true
 # runbooks LLM-agnostic (ative o frontmatter comentado p/ Claude Code; cole como prompt em outros LLMs)
 cp -RL $S/commands/eng/. .opennjord/commands/
+# Kit opcional de acompanhamento. Copiar os arquivos mantém o monitor inativo.
+# O projeto decide se usa o painel ou configura o servidor MCP.
+mkdir -p .opennjord/integrations/neuronio
+cp -RL "$S/integrations/neuronio/." .opennjord/integrations/neuronio/
 # catálogo de stacks — Camada 2 das rules referencia estes comandos concretos
 cp -RL $S/stacks/. .opennjord/stacks/
 # esteira de qualidade de código (gates bloqueantes + stages + RUNBOOK)
@@ -361,6 +365,10 @@ done
 # settings.json/settings.local.json NUNCA symlink — reais, ver Passo 3/hooks
 [ -f .claude/settings.local.json ] || : > .claude/settings.local.json
 grep -qxF '.claude/settings.local.json' .gitignore 2>/dev/null || echo '.claude/settings.local.json' >> .gitignore
+# Manter dados locais do monitor fora dos commits do projeto.
+for item in /.acompanhamento/ /revisoes.local/ /trabalho.local.json /.opennjord/integrations/neuronio/__pycache__/; do
+  grep -qxF "$item" .gitignore 2>/dev/null || printf '%s\n' "$item" >> .gitignore
+done
 
 # ponte .agents/ — é AQUI que o Codex de fato descobre skills (não .codex/skills)
 mkdir -p .agents

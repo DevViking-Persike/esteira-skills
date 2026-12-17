@@ -42,6 +42,21 @@ o Codex. Arquivos TOML não são necessários para este formato de skill.
 | `qa` / `qa-rpa` | gate de QA (critérios de aceitação, caminhos de erro, autorização) / **executor RPA** de navegador validando cada tela **front + back** | 30 |
 | `seguranca` / `redteam` | gate de segurança (confere cobertura/severidade contra `rules/seguranca.md`) / **executor** — pentest autorizado (exploração **dinâmica**) do próprio local/dev | 40 |
 
+### Monitor opcional do Neurônio
+
+O [monitor local](skills/scaffold-spec/templates/integrations/neuronio/README.md)
+acompanha prompts, tarefas e funcionalidades ao longo das 12 etapas. O painel
+mostra pendências, bloqueios e evidências. A [revisão por critério](skills/scaffold-spec/templates/integrations/neuronio/TRIO.md)
+confere o relato com os testes da versão atual. As consultas MCP devolvem resumos
+por padrão. O monitor preserva a fila e as aprovações e não captura conversas.
+
+Para consultar outro projeto sem instalar o kit, rode na raiz deste repositório
+e substitua o caminho pelo diretório do projeto.
+
+```sh
+python3 -B skills/scaffold-spec/templates/integrations/neuronio/monitor.py --raiz /caminho/do/projeto --resumo
+```
+
 ### Composição externa opcional
 
 - **Graphify** descobre impacto e relações no código real (`query`/`path`/`explain`).

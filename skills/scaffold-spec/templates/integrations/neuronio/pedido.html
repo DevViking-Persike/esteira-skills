@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Preparar pedido inicial</title>
+<style>
+*{box-sizing:border-box}body{color:#142f37;background:#f3f6f5;font:15px/1.5 system-ui,sans-serif;max-width:1050px;padding:0 20px;margin:28px auto}a{color:#00675d}
+main{display:grid;grid-template-columns:1fr 1fr;gap:18px}article,form{background:white;padding:22px;border:1px solid #d7e0de;border-radius:17px;min-width:0}h1{letter-spacing:-.04em;margin:16px 0 4px;font-size:clamp(26px,4vw,38px)}h2{font-size:19px;margin:0 0 12px}p{color:#536a70;margin:6px 0 18px}label{display:block;margin-bottom:15px;font-weight:600}select,textarea,input{width:100%;background:white;font:inherit;color:inherit;border:1px solid #b7c9c6;border-radius:8px;padding:9px;display:block;margin-top:5px}textarea{min-height:145px;resize:vertical}button{padding:10px 14px;font:inherit;cursor:pointer;border:0;border-radius:9px;background:#17544b;color:white;margin:5px 5px 5px 0}button.secondary{color:#145849;background:#e2f0ea}pre{font:14px/1.55 system-ui;white-space:pre-wrap;overflow-wrap:anywhere}small{font-weight:400;color:#4c676f}#status{color:#116356}#msg{padding:16px;border-radius:10px;background:#f2f7f5}#stages{font-size:14px}li{padding:3px}li b{color:#006458}@media(max-width:700px){main{display:block}article{margin-top:12px}}
+</style>
+<a href="index.html">← Andamento do trabalho</a>
+<h1>Preparar o pedido inicial</h1><p>Defina o resultado esperado e os critérios que vão servir de evidência em cada etapa.</p>
+<main><form id="form">
+<label>Tipo de pedido<select id="kind"><option value="prompt">Prompt</option><option value="task">Task</option><option value="feature" selected>Feature</option></select></label>
+<label>Identificador<input id="code" required pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,47}" maxlength="48" value="F-02"></label>
+<label>Objetivo<input id="goal" required maxlength="160" value="Retomar uma tarefa interrompida"></label>
+<label>Critérios de aceite <small>· um por linha</small><textarea id="criteria" required>Exibir o motivo da parada
+Preservar o histórico da tarefa</textarea></label>
+<button id="copy" type="button">Copiar pedido</button><button type="submit" class="secondary">Baixar JSON</button><p id="status" role="status"></p>
+<small>O texto fica no navegador. Para registrar o pedido na pasta do projeto, use o comando de importação do guia com o arquivo baixado.</small>
+</form><article><h2>Texto para o assistente</h2><pre id="msg"></pre><details><summary id="count">Critérios por etapa</summary><ol id="stages"></ol></details></article></main>
+<script>
+const catalog=__CATALOGO__, $=id=>document.getElementById(id);
+function prepare(){
+ const type=$('kind').value,goal=$('goal').value.trim(),criteria=$('criteria').value.split(/\r?\n/).map(t=>t.trim()).filter(Boolean);
+ $('goal').setCustomValidity(goal?'':'Informe o objetivo.');
+ $('criteria').setCustomValidity(criteria.length&&criteria.length<=20&&criteria.every(c=>c.length<=240)?'':'Use de 1 a 20 critérios com até 240 caracteres cada.');
+ const text=type.toUpperCase()+' · '+goal+'\n'+catalog.dicas[type]+'\nCritérios de aceite\n'+criteria.map(c=>'- '+c).join('\n')+'\n'+catalog.fim;
+ $('msg').textContent=text;
+ $('stages').replaceChildren();
+ let amount=0;
+ for(const [key,row] of catalog.etapas){
+  const li=document.createElement('li'),n=row.length-1+(key==='30-qa-rpa'?criteria.length:0);
+  li.textContent=key+' · '+row[0]+' ('+n+')';$('stages').append(li);amount+=n;
+ }
+ $('count').textContent=amount+' itens distribuídos em 12 etapas';
+ return {id:$('code').value,tipo:type,titulo:goal,aceites:criteria};
+}
+$('form').oninput=()=>{$('status').textContent='';prepare()};
+$('form').onsubmit=e=>{
+ e.preventDefault();const data=prepare();if(!$('form').reportValidity())return;
+ const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+ const a=document.createElement('a');a.href=url;a.download=data.id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ $('status').textContent='Arquivo preparado. A importação registra o pedido no projeto.';
+};
+$('copy').onclick=async()=>{
+ prepare();if(!$('form').reportValidity())return;
+ try{await navigator.clipboard.writeText($('msg').textContent);$('status').textContent='Pedido copiado.'}
+ catch{const s=getSelection(),r=document.createRange();r.selectNodeContents($('msg'));s.removeAllRanges();s.addRange(r);$('status').textContent='Texto selecionado para copiar.'}
+};prepare();
+</script></html>
