@@ -1,5 +1,6 @@
 """Leitura passiva do cursor da esteira e do estado TDD. Não lê conversas."""
 import json
+from collections import Counter
 from pathlib import Path
 import re
 if __package__:
@@ -69,11 +70,21 @@ def compactar(story,tid,t,cards,origem,avisos):
             avisos.append(chave+' · '+n+' está pendente sem cartão ativo. Confira a fila.')
     concluido=estado in ('entregue','pronta')
     situacao='Concluído' if concluido else 'Bloqueado' if bloqueio else 'Em andamento' if ativos else 'Na fila'
+    if tid is None and estado=='construida' and not bloqueio:
+        if fila or abertos:
+            situacao='Conferir'
+            avisos.append(chave+' · Fechamento construído com pendências. Confira o estado oficial.')
+        else:
+            situacao='Construída · aguarda confirmação'
+    elif estado=='pendente' and not bloqueio and not abertos and story.get('publicada') is False:
+        situacao='Aguarda publicação'
     if not ativos and not bloqueio and estado in ('em_execucao','fechamento') and faltam:
         situacao='Conferir'
     hist=[{k:curto(reg.get(k)) for k in ('no','resultado','executor','quando','evidencia','dono','motivo')}
           for reg in t.get('historico',[]) if isinstance(reg,dict)]
-    return dict(id=chave,titulo=titulo,estado=situacao,registro=curto(estado),origem=origem,
+    falhas=Counter(r['no'] for r in hist if r['resultado']=='fail' and r['no'])
+    repetidas={no:n for no,n in falhas.items() if n>1}
+    return dict(id=chave,titulo=titulo,estado=situacao,recorrencias=repetidas,registro=curto(estado),origem=origem,
                 pendentes=fila,bloqueio=bloqueio,commit=curto(t.get('commit')),
                 executores=[f"{c.get('executor') or 'Sem executor'} · {c.get('no')}" for c in ativos],
                 historico=hist,rodada=t.get('rodada'),dependencias=deps)
@@ -139,8 +150,19 @@ def acompanhar(raiz):
             avisos.append('Pedido inválido em '+f.name+'.')
     pareceres=revisoes(root,avisos)
     if not items and not cursor and not pedidos and not pareceres:avisos.append('Nenhuma story TDD ou cursor disponível neste projeto.')
-    return dict(cursor=cursor,tarefas=items,fontes=stories,avisos=avisos,pedidos=pedidos,
-                revisoes=pareceres)
+    dados = dict(cursor=cursor, tarefas=items, fontes=stories, avisos=avisos,
+                 pedidos=pedidos, revisoes=pareceres)
+    # A leitura do painel não dispara o registro, nem chama o Git ou o modelo.
+    if (root/'.acompanhamento'/'previsoes').is_dir():
+        if __package__:
+            from .observacao import resumo
+        else:
+            from observacao import resumo
+        try:
+            dados['observacao'] = resumo(root)
+        except (ValueError, KeyError, TypeError, OSError, AttributeError, RecursionError):
+            avisos.append('Não foi possível conferir as previsões locais.')
+    return dados
 
 
 def resumo_para_consulta(raiz):

@@ -106,3 +106,33 @@ python3 -B "$KIT/teste.py" /caminho/para/skills/esteira-tdd/scripts/kanban.py
 ```
 
 O teste cria e descarta um projeto temporário. Exercita a tabela-verdade, criação e publicação de uma story, transição para execução, falha, dependência, cartão ausente, espera humana e escrita segura do painel. Nenhum executor de IA é invocado.
+
+## Estado de fechamento e falhas anteriores
+
+O quadro distingue tarefas na fila, tarefas ainda sem publicação e histórias construídas que aguardam confirmação. A transição de `construida` para `pronta` continua sob responsabilidade do dono da história. Dois ou mais resultados negativos na mesma etapa de uma tarefa ou de um fechamento aparecem como recorrência histórica. Uma tarefa concluída permanece concluída.
+
+## Observação opcional de previsões
+
+O [observador](observacao.py) compara a taxa de falhas por etapa com uma rede de 17 neurônios em novos cartões. O recurso é experimental e exige um arquivo JSON de pesos do projeto, fornecido separadamente. A cópia do kit não ativa a coleta. Nenhuma previsão altera o kanban, escolhe o executor ou decide uma aprovação.
+
+Em um projeto Git com kanban TDD em modo grafo, execute o comando na raiz **antes de o executor pegar o cartão**. Substitua o caminho pelo arquivo do modelo local. O processo fica em primeiro plano até Ctrl+C. Sem `--observar`, o comando faz uma única leitura.
+
+```sh
+KIT=.opennjord/integrations/neuronio
+python3 -B "$KIT/observacao.py" --modelo /caminho/modelo-observacao.json --registrar --observar 2
+```
+
+Para consultar o resultado, use o comando abaixo ou gere o painel habitual. O MCP também inclui os totais em `acompanhar_esteira` quando há registros.
+
+```sh
+python3 -B "$KIT/observacao.py"
+python3 -B "$KIT/monitor.py"
+```
+
+### Como interpretar os dados
+
+- Cada previsão usa a etapa, a rodada, a quantidade de arquivos planejados, dependências, falhas anteriores na tarefa e na história, arquivos do escopo tocados nos cinco commits mais recentes e uma contagem aproximada de desvios em JavaScript. A contagem de palavras e operadores pode incluir comentários e não substitui uma análise de complexidade. O código considerado vem do último commit local.
+- O [formato dos sinais](sinais.py) fixa a ordem e a escala das 15 entradas. O JSON inclui `versao` 1, `campos`, `taxas` com os pares de falhas e tentativas de treino por etapa e `pesos` com três matrizes e três vetores de viés, intercalados. As dimensões da rede são 15 → 8 → 8 → 1. As camadas ocultas usam tanh e a saída usa sigmoide. A referência aplica (falhas + 1) / (tentativas + 2). As duas previsões usam o mesmo limite de 50%.
+- Em `.acompanhamento/previsoes/`, cada cartão recebe apenas a primeira previsão. O arquivo guarda o horário, identificador da versão do modelo, etapa, sinal de nova rodada, contagens e dois escores. O nome é um hash da chave do cartão. Os nomes de arquivos do projeto, código, conversas e identidades dos executores ficam de fora. Esses registros locais são editáveis e não constituem prova independente.
+- Cartões que entram em execução entre duas consultas podem ficar sem previsão. Não há preenchimento retroativo. O observador ignora devoluções, cartões de loop e etapas desconhecidas. Registros ambíguos, posteriores ao início ou com resultados conflitantes ficam fora da comparação. Se o cartão for removido sem conclusão, a previsão permanece sem desfecho.
+- Os resultados são agrupados por versão dos pesos. Falhas detectadas, perdidas e falsos alertas são calculados sobre os mesmos cartões. O erro de Brier é a média dos erros quadráticos dos escores, de 0 a 1. Menor é melhor. Confira o volume e a variedade de histórias antes de mudar o processo.
