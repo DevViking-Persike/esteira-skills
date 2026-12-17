@@ -40,7 +40,7 @@ def compacto(r):
 def quadro(dados):
     tarefas=[]
     for t in dados['tarefas']:
-        tarefa=apenas(t,('id','estado','bloqueio','pendentes','executores','dependencias'))
+        tarefa=apenas(t,('id','estado','bloqueio','pendentes','executores','dependencias','recorrencias'))
         hist=t.get('historico',[])
         if hist:
             tarefa['ultimo']=apenas(hist[-1],('no','resultado','motivo'))
@@ -53,7 +53,8 @@ def quadro(dados):
         revisoes.append(dict(id=r['id'],total=s['total'],testes=s['com_teste_local'],
                              revisar=s['revisar'],pareceres=s['por_estado']))
     return dict(cursor=dados['cursor'],avisos=dados['avisos'],tarefas=tarefas,
-                pedidos=[p['id'] for p in dados['pedidos']],revisoes=revisoes)
+                pedidos=[p['id'] for p in dados['pedidos']],revisoes=revisoes,
+                **apenas(dados,('observacao',)))
 
 
 def ferramentas(raiz):

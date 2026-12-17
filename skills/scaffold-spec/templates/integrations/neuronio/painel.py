@@ -16,13 +16,17 @@ def link(f):
 
 
 def card(t):
-    bloco=t.get('bloqueio')
     itens=[]
+    if t.get('estado') in ('Construída · aguarda confirmação','Aguarda publicação'):
+        itens.append('<p class="espera">'+esc(t['estado'])+'</p>')
+    bloco=t.get('bloqueio')
     if bloco:itens.append('<p class="stop">'+esc(bloco)+'</p>')
     if t.get('pendentes'):itens.append('<p><b>Pendente</b> · '+esc(' / '.join(t['pendentes']))+'</p>')
     if t.get('executores'):itens.append('<p><b>Em execução</b> · '+esc(' / '.join(t['executores']))+'</p>')
     if t.get('commit'):itens.append('<p>Commit · '+esc(t['commit'])+'</p>')
     if t.get('evidencia'):itens.append('<p>'+link(t['evidencia'])+'</p>')
+    for etapa,n in t.get('recorrencias',{}).items():
+        itens.append(f'<p class="recorrencia">Histórico · {esc(etapa)} falhou {esc(n)} vezes</p>')
     hist=t.get('historico',[])
     if hist:
         itens.append('<details><summary>Histórico e evidências ('+str(len(hist))+')</summary>')
@@ -34,6 +38,27 @@ def card(t):
             '<p>'+esc(t.get('registro'))+'</p>'+''.join(itens)+'<div class="source">'+link(t.get('origem'))+'</div></article>')
 
 
+def observacao(d):
+    if not d:
+        return ''
+    linhas = []
+    for modelo in d['modelos']:
+        for metodo, titulo in [('taxa', 'Taxa por etapa'), ('rede', 'Rede de 17 neurônios')]:
+            m = modelo[metodo]
+            valores = [titulo + ' · ' + modelo['id'][:8], modelo['comparadas'],
+                       m['detectadas'], m['perdidas'], m['falsos'], m['brier']]
+            linhas.append('<tr>' + ''.join('<td>'+esc(v)+'</td>' for v in valores) + '</tr>')
+    tabela = ''
+    if linhas:
+        tabela = ('<div style="overflow-x:auto"><table><thead><tr><th>Método e versão</th>'
+                  '<th>Execuções</th><th>Detectadas</th><th>Perdidas</th><th>Falsos alertas</th>'
+                  '<th>Erro de Brier ↓</th></tr></thead><tbody>' + ''.join(linhas) + '</tbody></table></div>')
+    return ('<section><h2>Previsões em observação</h2><p>Sem desfecho ' + esc(d['sem_desfecho'])
+            + ' · Excluídas ' + esc(d['excluidas']) + '</p>' + tabela +
+            '<p>Somente previsões anteriores ao início, com limite de 50%. '
+            'O resultado não altera a aprovação da tarefa.</p></section>')
+
+
 def gerar(d,intervalo=None):
     cursor=d['cursor']
     recarregar=f'<meta http-equiv="refresh" content="{int(intervalo)}">' if intervalo else ''
@@ -43,14 +68,26 @@ def gerar(d,intervalo=None):
     processo='<section class="cursor">'+topo+'</section>' if cursor else ''
     alertas=''.join('<p class="stop">'+esc(a)+'</p>' for a in d['avisos'])
     board=''
-    for grupo,estados in [('Aguardando',('Na fila',)),('Em andamento',('Em andamento',)),('Precisa de atenção',('Bloqueado','Conferir')),('Concluído',('Concluído',))]:
+    for grupo,estados in [('Aguardando',('Na fila','Construída · aguarda confirmação','Aguarda publicação')),('Em andamento',('Em andamento',)),('Precisa de atenção',('Bloqueado','Conferir')),('Concluído',('Concluído',))]:
         tasks=[item for item in d['tarefas'] if item.get('estado') in estados]
         board+='<section'+(' class="emptycol"' if not tasks else '')+'><h2>'+grupo+' <b>'+str(len(tasks))+'</b></h2>'+(''.join(card(t) for t in tasks) or '<p class="empty">Sem tarefas</p>')+'</section>'
     pedidos=''.join(roteiro(x) for x in d.get('pedidos',[]))
     if pedidos:
         pedidos='<h2>Pedido inicial e evidências por etapa</h2><p>Abra cada etapa para conferir os critérios. A cobertura conta itens com referência entre os aplicáveis. O veredito oficial continua na esteira.</p>'+pedidos
-    contagem=''.join('<span>'+rotulo+' <b>'+str(sum(t['estado'] in estados for t in d['tarefas']))+'</b></span>' for rotulo,estados in [('Na fila',('Na fila',)),('Em andamento',('Em andamento',)),('Atenção',('Bloqueado','Conferir')),('Concluído',('Concluído',))])
-    if not d['tarefas']:contagem=''
+    contagem = ''
+    if d['tarefas']:
+        grupos = [
+            ('Na fila', ('Na fila',)),
+            ('Em andamento', ('Em andamento',)),
+            ('Atenção', ('Bloqueado', 'Conferir')),
+            ('Concluído', ('Concluído',)),
+            ('Aguarda confirmação', ('Construída · aguarda confirmação',)),
+            ('Aguarda publicação', ('Aguarda publicação',)),
+        ]
+        for i, (rotulo, estados) in enumerate(grupos):
+            total = sum(t['estado'] in estados for t in d['tarefas'])
+            if i < 4 or total:
+                contagem += f'<span>{rotulo} <b>{total}</b></span>'
     fontes=''.join('<li>'+link(s['fonte'])+' · '+esc(s['estado'])+'</li>' for s in d['fontes'])
     if fontes:fontes='<h2>Fontes da esteira</h2><ul>'+fontes+'</ul>'
     simulacao="""<details class="sim"><summary>Como o neurônio identifica uma pendência sem cartão?</summary>
@@ -76,6 +113,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:10px 7px;
 h1{font-size:clamp(25px,4vw,39px);letter-spacing:-.045em;margin:6px 0}h2{font-size:16px;display:flex;justify-content:space-between;align-items:center;margin:22px 0 12px;gap:5px}h2 b{color:#155a53;background:#dae9e4;padding:2px 10px;border-radius:14px}h3{font-size:17px;line-height:1.3;margin:8px 0}
 p{color:#506970;margin:7px 0}small{color:#076955;font-weight:650;letter-spacing:.04em}
 a{color:#006a60;text-underline-offset:3px}.cursor,main{display:grid;gap:16px;grid-template-columns:repeat(4,minmax(0,1fr))}.cursor{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:20px 0;background:#18373e;color:white;padding:17px;border-radius:14px}.cursor small{color:#a2e5d7;display:block}.cursor strong{display:block;font-size:15px;margin-top:4px}
+.recorrencia{color:#644507;border-left:3px solid #e2b05c;padding-left:8px}.espera{font-weight:650;color:#116451;background:#e6f4ea;padding:8px 10px;border-radius:7px}
 article,.empty{background:white;border:1px solid #d5e2de;border-radius:14px;margin:0 0 13px;padding:16px;overflow-wrap:anywhere}.empty{background:transparent;color:#5b7379;font-size:13px;border-style:dashed}.stop{background:#fff1df;color:#82370f;border-radius:8px;padding:10px 12px}
 .source,details{font-size:12px;margin-top:10px}summary{cursor:pointer;color:#056753}li,.cursor{overflow-wrap:anywhere}main{grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr))}
 .emptycol{display:none}.counts{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.counts span{padding:7px 13px;background:#deebe6;border-radius:8px}.counts span b{margin-left:10px}.counts span:nth-child(3){background:#f8e7d7}
@@ -84,7 +122,7 @@ main>section:nth-child(4)>h2{grid-column:1/-1}
 @media(max-width:780px){main:has(.emptycol:nth-child(1)):has(.emptycol:nth-child(2))>section:nth-child(4){display:block}}
 section:nth-child(3) h2 b{color:#973b10;background:#ffe9d3}article p{font-size:13px}
 @media(max-width:900px){main{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:540px){main{display:block}}
-</style><small>ESTEIRA &nbsp; / &nbsp; ACOMPANHAMENTO LOCAL</small><h1>Andamento do trabalho</h1><a style="display:inline-block;padding:10px 16px;border-radius:9px;background:#16554b;color:white;text-decoration:none;margin:8px 0" href="novo.html">+ Preparar pedido inicial</a> &nbsp; <a href="revisao.html">Revisão com três especialistas →</a><p>Leitura de """+esc(d['leitura'])+""" · Somente leitura</p>"""+processo+alertas+('<div class="counts">'+contagem+'</div>' if contagem else '')+('<main>'+board+'</main>' if d['tarefas'] else '')+simulacao+pedidos+fontes+"""<p>O quadro acompanha o que foi registrado. Uma tarefa na fila ainda não tem executor ativo. Consulte as fontes antes de decidir se a etapa pode avançar.</p></html>"""
+</style><small>ESTEIRA &nbsp; / &nbsp; ACOMPANHAMENTO LOCAL</small><h1>Andamento do trabalho</h1><a style="display:inline-block;padding:10px 16px;border-radius:9px;background:#16554b;color:white;text-decoration:none;margin:8px 0" href="novo.html">+ Preparar pedido inicial</a> &nbsp; <a href="revisao.html">Revisão com três especialistas →</a><p>Leitura de """+esc(d['leitura'])+""" · Somente leitura</p>"""+processo+alertas+observacao(d.get('observacao'))+('<div class="counts">'+contagem+'</div>' if contagem else '')+('<main>'+board+'</main>' if d['tarefas'] else '')+simulacao+pedidos+fontes+"""<p>O quadro acompanha o que foi registrado. Uma tarefa na fila ainda não tem executor ativo. Consulte as fontes antes de decidir se a etapa pode avançar.</p></html>"""
 
 
 def roteiro(pedido):
